@@ -1,0 +1,14 @@
+# data, results and generated files
+data/
+outputs/
+paper_reference/
+paper/figures/
+paper/figure_data/
+paper/tables/
+*.pth
+*.pt
+*.npy
+*.npz
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
