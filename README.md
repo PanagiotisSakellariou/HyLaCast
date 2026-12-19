@@ -59,6 +59,19 @@ GPU=0 bash scripts/01_build_dataset.sh
 GPU=0 bash scripts/02_autoencoders.sh
 ```
 
+### Memory requirements
+
+By default the scripts load all training snapshots into RAM once (about 96 GB), which is fastest. With
+`PRELOAD=0`, the autoencoder and joint trainings instead read each snapshot from the memory-mapped disk cache when it
+is needed, and about 32 GB of RAM is enough; training is then slower if the disk is slow (about twice as slow for the
+joint training on a network disk). The forecasters always keep the latent states of all runs in RAM (about 17 GB).
+
+```bash
+PRELOAD=0 GPU=0 bash scripts/02_autoencoders.sh
+```
+
+On the GPU, the joint training needs about 45 GB and the other runs less (one NVIDIA A100 80 GB was used).
+
 Every training run writes a folder `outputs/<model>_<tag>/` with its configuration (`config.json`), training log,
 best checkpoint, and test metrics. The test metrics are computed at the end of each training; add
 `--skip-training` to a command to repeat only the evaluation.
