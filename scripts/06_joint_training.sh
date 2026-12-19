@@ -5,6 +5,6 @@
 # if the evaluation fails, rerun the same command with --skip-training).
 source "$(dirname "$0")/common.sh"
 export SW_SPLIT_MODE=time
-J="--dt 3 --epochs 150 --steps-per-epoch 500 --tf-ffn-mult 2 --qk-norm --phys-max-factor 1.0 $TF --seed 1"
+J="--dt 3 --epochs 150 --steps-per-epoch 500 --tf-ffn-mult 2 --qk-norm --phys-max-factor 1.0 $TF --seed 1 $JOINT_LOAD"
 python -u joint_training.py --gpu $GPU $J --update-mode two
 python -u joint_training.py --gpu $GPU $J --update-mode summed
