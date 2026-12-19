@@ -5,6 +5,6 @@ source "$(dirname "$0")/common.sh"
 export SW_SPLIT_MODE=time
 python -u reconstructor.py --gpu $GPU $AE_FLAGS $PHYS --export                                  # final model
 python -u reconstructor.py --gpu $GPU $AE_FLAGS $NOPHYS --export                                # physics ablation
-python -u reconstructor.py --gpu $GPU --arch conv --no-derive-pressure --preload --tf-ffn-mult 2 --qk-norm --seed 1 $PHYS
-python -u reconstructor.py --gpu $GPU --arch gnn --no-derive-pressure --preload --seed 1 $PHYS
+python -u reconstructor.py --gpu $GPU --arch conv --no-derive-pressure $AE_LOAD --tf-ffn-mult 2 --qk-norm --seed 1 $PHYS
+python -u reconstructor.py --gpu $GPU --arch gnn --no-derive-pressure $AE_LOAD --seed 1 $PHYS
 python -u fusion_ablation.py --gpu $GPU --no-derive-pressure $PHYS --tf-ffn-mult 2 --qk-norm --seed 1    # decoder ablation
