@@ -101,6 +101,7 @@ FORECASTER_IMPORT_TAG = "HybridAE_x8_z128_h128_ffn2_qkn_freeP_e150_physramp_seed
 CONV_TF_LAYERS = 0                   # forecaster: Transformer layers in the U-Net bottleneck (final recipe: 2)
 CONV_TF_FFN_MULT = 4                 # their feed-forward width (final recipe: 2)
 SEED = None                          # None = not seeded
+PRELOAD = True                       # all snapshots in RAM (~96 GB); --no-preload: read them from the disk cache
 
 # training
 EPOCHS = 150                         # <---- number of epochs
@@ -153,6 +154,7 @@ _parser.add_argument("--phys-max-factor", type=float, help="cap of the physics r
 _parser.add_argument("--conv-tf-layers", type=int, help="forecaster: Transformer layers in the U-Net bottleneck")
 _parser.add_argument("--conv-tf-ffn-mult", type=int, help="forecaster: their feed-forward width")
 _parser.add_argument("--seed", type=int, help="seed of the initialization and data order (added to the TAG)")
+_parser.add_argument("--no-preload", action="store_true", help="read snapshots from the disk cache instead of RAM")
 _args = _parser.parse_args()
 GPU_INDEX = GPU_INDEX if _args.gpu is None else _args.gpu
 DT = _args.dt or DT
@@ -176,6 +178,7 @@ PHYS_MAX_FACTOR = PHYS_MAX_FACTOR if _args.phys_max_factor is None else _args.ph
 CONV_TF_LAYERS = CONV_TF_LAYERS if _args.conv_tf_layers is None else _args.conv_tf_layers
 CONV_TF_FFN_MULT = _args.conv_tf_ffn_mult or CONV_TF_FFN_MULT
 SEED = _args.seed if _args.seed is not None else SEED
+PRELOAD = PRELOAD and not _args.no_preload
 TAG = f"hybrid_N{N_HISTORY}_dt{DT}_K{K_MAX}_e{EPOCHS}_s{STEPS_PER_EPOCH}" + ("_summed" if UPDATE_MODE == "summed" else "")
 if TF_FFN_MULT != 4:
     TAG += f"_ffn{TF_FFN_MULT}"
@@ -219,16 +222,19 @@ LOG_MASK_T = torch.as_tensor(dl.LOG_MASK, device=device)
 
 
 class SnapshotStore:
-    """Snapshots of the given (run, t) pairs in RAM (physical units) with an index (run, t) -> row."""
+    """Snapshots of the given (run, t) pairs (physical units), in RAM or read from the disk cache."""
 
     def __init__(self, pairs):
-        self.set = dl.SnapshotDataset(pairs, preload=True)
+        self.set = dl.SnapshotDataset(pairs, preload=PRELOAD)
         self.row = {p: i for i, p in enumerate(self.set.pairs)}
         self.times = {r: sorted(t for rr, t in self.set.pairs if rr == r) for r in dl.RUN_IDS}
 
     def get(self, run, times):
         """(len(times), cells, 12) float32 tensor on the GPU, physical units."""
-        a = self.set.data[[self.row[(run, t)] for t in times]]
+        if self.set.data is not None:
+            a = self.set.data[[self.row[(run, t)] for t in times]]
+        else:                                        # memory-mapped cache: read only these snapshots
+            a = np.ascontiguousarray(dl.open_cached_run(run)[np.asarray(times)])
         return torch.from_numpy(a).pin_memory().to(device, non_blocking=True)
 
 
